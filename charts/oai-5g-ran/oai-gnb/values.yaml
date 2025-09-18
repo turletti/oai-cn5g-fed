@@ -60,27 +60,14 @@ multus:
     hostInterface: "@IF_NAME_GNB_N3@" # Interface of the host machine on which this pod will be scheduled
   ru1Interface:
     create: @MULTUS_GNB_RU1@
-    ipAdd: "@IP_GNB_RU1@"
-    netmask: "@NETMASK_GNB_RU1@"
-    name: "ru1"
-    # if mac is empty then it will be removed
-    mac: "@MAC_GNB_RU1@"
-    # if gateway is commented then it will be removed
-    gateway: "@GW_GNB_RU1@"  #In case you don't have a gateway remove it from here
     mtu: @MTU_GNB_RU1@ 
-    hostInterface: "@IF_NAME_GNB_RU1@"
-  # ru2 can be useful for USRP N3XX when the 2 SFP NICs use 2 different PHY links to the server that hosts oai-gnb
-  ru2Interface:
-    create: @MULTUS_GNB_RU2@
-    ipAdd: "@IP_GNB_RU2@"
-    netmask: "@NETMASK_GNB_RU2@"
-    name: "ru2"
-    # if mac is empty then it will be removed
-    mac: "@MAC_GNB_RU2@"
-    # if gateway is commented then it will be removed
-    gateway: "@GW_GNB_RU2@"  #In case you don't have a gateway remove it from here
-    mtu: @MTU_GNB_RU2@ 
-    hostInterface: "@IF_NAME_GNB_RU2@"
+    vlan: @VLAN_RU1@
+    cPlaneMacAdd: @CPLANE_MAC_RU1@
+    uPlaneMacAdd: @UPLANE_MAC_RU1@
+    sriovNetworkNamespace: @SRIOV_NS@
+    sriovResourceNameCplane: @SRIOV_RN_CPLANE@
+    sriovResourceNameUplane: @SRIOV_RN_UPLANE@
+
 
 ## If you want to change more configuration parameters then you should mount the config file  
 # in templates/configmap.yaml
@@ -93,7 +80,9 @@ config:
   mnc: "@MNC@" # check the information with AMF, SMF, UPF
   tac: "@TAC@" # check the information with AMF
   sst: "1" #currently only 4 standard values are allowed 1,2,3,4 # configured by demo-oai.sh script
-  usrp: "@RRU_TYPE@" #allowed values rfsim, b2xx, n3xx or x3xx
+  ruName: @GNB_NAME@
+  ruCPlaneMacAdd: @MAC_BENETEL@
+  ruUPlaneMacAdd: @MAC_BENETEL@
   amfHost: "@HOST_AMF@" # amf ip-address or service-name oai-amf-svc
   flexrichost: "@HOST_FLEXRIC@" # flexric ip-address or service-name
   n2IfName: "@GNB_N2_IF_NAME@" # n2 or eth0 if no multus
@@ -142,16 +131,32 @@ resources:
   define: @QOS_GNB_DEF@
   limits:
     nf:
-      cpu: 2000m
-      memory: 2Gi
+      cpu: 8
+      memory: 8Gi
+      # size of the hugepages is 1 Gi
+      hugepages: 10Gi
+      sriovCplaneClaim:
+        name: openshift.io/ruvfioc
+        quantity: 1
+      sriovUplaneClaim:
+        name: openshift.io/ruvfiou
+        quantity: 1
     #If tcpdump container is disabled this value will not be used
     tcpdump:
-      cpu: 200m
+      cpu: 100m
       memory: 128Mi
   requests:
     nf:
-      cpu: 1900m
-      memory: 2Gi
+      cpu: 8
+      memory: 8Gi
+      # size of the hugepages is 1 Gi
+      hugepages: 10Gi
+      sriovCplaneClaim:
+        name: openshift.io/ruvfioc
+        quantity: 1
+      sriovUplaneClaim:
+        name: openshift.io/ruvfiou
+        quantity: 1
     #If tcpdump container is disabled this value will not be used
     tcpdump:
       cpu: 100m

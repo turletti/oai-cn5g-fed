@@ -16,8 +16,9 @@ spec:
       labels:
         {{- include "oai-gnb.selectorLabels" . | nindent 8 }}
         app: oai-gnb
-    {{- if or (or (or .Values.multus.n2Interface.create .Values.multus.n3Interface.create) .Values.multus.ru1Interface.create) .Values.multus.ru2Interface.create }}
+    {{- if or (or .Values.multus.n2Interface.create .Values.multus.n3Interface.create) .Values.multus.ru1Interface.create }}
       annotations:
+        cpu-quota.crio.io: "disable"
         k8s.v1.cni.cncf.io/networks: >-
           [
           {{- if .Values.multus.n2Interface.create }}
@@ -34,7 +35,7 @@ spec:
             ,"gateway": ["{{ .Values.multus.n2Interface.gateway }}"]
             {{- end }}
           }
-          {{- if or (or .Values.multus.n3Interface.create .Values.multus.ru1Interface.create) .Values.multus.ru2Interface.create }}
+          {{- if or .Values.multus.n3Interface.create .Values.multus.ru1Interface.create }}
             ,
           {{- end }}
           {{- end }}
@@ -48,36 +49,16 @@ spec:
              {{- if .Values.multus.n3Interface.gateway }}
              ,"gateway": {{ .Values.multus.n3Interface.gateway }}
              {{- end }}
-          }
-          {{- if or .Values.multus.ru1Interface.create .Values.multus.ru2Interface.create }}
-            ,
-          {{- end }}
+          } 
           {{- end }}
           {{- if .Values.multus.ru1Interface.create }}
-          {
-             "name": "{{ .Chart.Name }}-{{ .Values.multus.ru1Interface.name }}",
-             "interface": "{{ .Values.multus.ru1Interface.name }}"
-             {{- if .Values.multus.ru1Interface.mac }}
-             ,"mac":  "{{ .Values.multus.ru1Interface.mac }}"
-             {{- end }}
-             {{- if .Values.multus.ru1Interface.gateway }}
-             ,"gateway": ["{{ .Values.multus.ru1Interface.gateway }}"]
-             {{- end }}
+          ,{
+              "name": "{{ .Chart.Name }}-{{ .Values.config.ruName }}-uplane",
+              "mac": "{{ .Values.multus.ru1Interface.uPlaneMacAdd }}"     
           }
-          {{- if .Values.multus.ru2Interface.create }}
-            ,
-          {{- end }}
-          {{- end }}
-          {{- if .Values.multus.ru2Interface.create }}
-          {
-             "name": "{{ .Chart.Name }}-{{ .Values.multus.ru2Interface.name }}",
-             "interface": "{{ .Values.multus.ru2Interface.name }}"
-             {{- if .Values.multus.ru2Interface.mac }}
-             ,"mac":  "{{ .Values.multus.ru2Interface.mac }}"
-             {{- end }}
-             {{- if .Values.multus.ru2Interface.gateway }}
-             ,"gateway": ["{{ .Values.multus.ru2Interface.gateway }}"]
-             {{- end }}
+          ,{
+              "name": "{{ .Chart.Name }}-{{ .Values.config.ruName }}-cplane",
+              "mac":  "{{ .Values.multus.ru1Interface.cPlaneMacAdd }}"
           }
           {{- end }}
           ]
@@ -119,28 +100,27 @@ spec:
         securityContext:
           {{- toYaml .Values.securityContext | nindent 12 }}
         volumeMounts:
+        - name: hugepage
+          mountPath: /dev/hugepages
+        - name: configuration
+          subPath: gnb.conf
+          mountPath: /opt/oai-gnb/etc/gnb.conf
         {{- if .Values.includeMetricsParser }}
         - name: gnb-log-volume
           mountPath: /shared-logs
         {{- end}}
-        - name: configuration
-          subPath: gnb.conf
-        {{- if eq .Values.config.usrp "aw2s" }}
-          mountPath: /opt/oai-gnb-aw2s/etc/gnb.conf
-        {{- else }}
-          mountPath: /opt/oai-gnb/etc/gnb.conf
-        {{- end }}
-          # USRP B210/B200 Mini
-        {{- if eq .Values.config.usrp "b2xx"}}
-        - name: usrp
-          mountPath: /dev/bus/usb/
-        {{- end}}
         {{- if .Values.resources.define}}
         resources:
           requests:
+           {{ .Values.resources.requests.nf.sriovCplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovCplaneClaim.quantity | quote  }}
+            {{ .Values.resources.requests.nf.sriovUplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovUplaneClaim.quantity | quote  }}
+            hugepages-1Gi: "10Gi"
             memory: {{ .Values.resources.requests.nf.memory | quote }}
             cpu: {{ .Values.resources.requests.nf.cpu | quote }}
           limits:
+            {{ .Values.resources.requests.nf.sriovCplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovCplaneClaim.quantity | quote  }}
+            {{ .Values.resources.requests.nf.sriovUplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovUplaneClaim.quantity | quote  }}
+            hugepages-1Gi: "10Gi"
             memory: {{ .Values.resources.limits.nf.memory | quote }}
             cpu: {{ .Values.resources.limits.nf.cpu | quote }}
         {{- end}}
@@ -153,7 +133,8 @@ spec:
           protocol: SCTP
         command: [ "/bin/bash", "-c" ]
         args:
-         -  AMF_IP_ADDRESS=$(getent hosts $AMF_HOST | awk '{print $1}');
+         -  CONF='/opt/oai-gnb/etc/gnb.conf';
+            AMF_IP_ADDRESS=$(getent hosts $AMF_HOST | awk '{print $1}');
             AMF_IP_ADDRESS=$(if [[ $AMF_IP_ADDRESS ]]; then echo $AMF_IP_ADDRESS; else echo $AMF_HOST;fi)
           {{- if .Values.includeFlexRIC }}
             FLEXRIC_IP=$(getent hosts $FLEXRIC_HOST | awk '{print $1}');
@@ -161,46 +142,26 @@ spec:
           {{- end}}
             N2_IP_ADDRESS=$(ip -4 addr show $N2_IF_NAME | grep inet | awk '{ print $2 }' | cut -d/ -f1);
             N3_IP_ADDRESS=$(ip -4 addr show $N3_IF_NAME | grep inet | awk '{ print $2 }' | cut -d/ -f1);
-            RU1_IP_ADDRESS=$(ip -4 addr show ru1 | grep inet | awk '{ print $2 }' | cut -d/ -f1);
-            sed -e s/@AMF_IP_ADDRESS@/$AMF_IP_ADDRESS/g
-                -e s/@GNB_N2_IP_ADDRESS@/$N2_IP_ADDRESS/g
-                -e s/@GNB_N3_IP_ADDRESS@/$N3_IP_ADDRESS/g
-                -e s/@RU1_IP_ADDRESS@/$RU1_IP_ADDRESS/g
-              {{- if .Values.includeFlexRIC }}
-                -e s/@FLEXRIC_IP@/$FLEXRIC_IP/g
-              {{- end}}
-            {{- if eq .Values.config.usrp "aw2s" }}
-                /opt/oai-gnb-aw2s/etc/gnb.conf | tee /tmp/gnb.conf;
-            {{- else }}
-                /opt/oai-gnb/etc/gnb.conf | tee /tmp/gnb.conf;
-            {{- end }}
-          {{- if eq .Values.config.usrp "b2xx" }}
-            /opt/oai-gnb/bin/uhd_images_downloader.py -t b2xx;
-          {{- else if eq .Values.config.usrp "n3xx" }}
-            /opt/oai-gnb/bin/uhd_images_downloader.py -t n3xx;
-          {{- else if eq .Values.config.usrp "x3xx" }}
-            /opt/oai-gnb/bin/uhd_images_downloader.py -t x3xx;
-          {{- end }}
-        {{- if .Values.includeMetricsParser }}
+            PCI_ADD_U=PCIDEVICE_OPENSHIFT_IO_${SRIOV_RESOURCE_NAME_UPLANE^^};
+            PCI_ADD_C=PCIDEVICE_OPENSHIFT_IO_${SRIOV_RESOURCE_NAME_CPLANE^^};
+            U_PLANE_PCI_ADD=$(echo ${!PCI_ADD_U});
+            C_PLANE_PCI_ADD=$(echo ${!PCI_ADD_C});
+            LIST=($(grep -oP '@[a-zA-Z0-9_]+@' $CONF | grep CORE | sed -e "s#@##g" ));
+            CPUS=($(cat /sys/fs/cgroup/cpuset/cpuset.cpus | awk '/-/{for (i=$1; i<=$2; i++)printf "%s%s",i,ORS;next} 1' ORS=' ' RS=, FS=-));
+            for i in ${!LIST[*]}; do eval "${LIST[$i]}=${CPUS[$i]}";done;
+            VARS=$(grep -oP '@[a-zA-Z0-9_]+@' $CONF);
+            for v in ${VARS};do N=`echo $v | sed -e "s#@##g"`; E="${E} -e s/${v}/${!N}/g";E="${E#' -e '}";done;
+            sed -e ${E} $CONF | tee /tmp/du.conf;
+          {{- if .Values.includeMetricsParser }}
             touch /shared-logs/nrMAC_stats.log;
             touch /shared-logs/nrL1_stats.log;
             touch /shared-logs/nrRRC_stats.log;
-          {{- if eq .Values.config.usrp "aw2s" }}
-            ln -s /shared-logs/nrMAC_stats.log /opt/oai-gnb-aw2s/nrMAC_stats.log;
-            ln -s /shared-logs/nrL1_stats.log /opt/oai-gnb-aw2s/nrL1_stats.log;
-            ln -s /shared-logs/nrRRC_stats.log /opt/oai-gnb-aw2s/nrRRC_stats.log;
-          {{- else }}
             ln -s /shared-logs/nrMAC_stats.log /opt/oai-gnb/nrMAC_stats.log;
             ln -s /shared-logs/nrL1_stats.log /opt/oai-gnb/nrL1_stats.log;
             ln -s /shared-logs/nrRRC_stats.log /opt/oai-gnb/nrRRC_stats.log;
-          {{- end }}
-        {{- end}}
+          {{- end}}
         {{- if .Values.start.gnb }}
-          {{- if eq .Values.config.usrp "aw2s" }}
-            exec /opt/oai-gnb-aw2s/bin/nr-softmodem -O /tmp/gnb.conf $USE_ADDITIONAL_OPTIONS 2>&1 | tee /logs/gnb.logs;
-          {{- else }}
-            exec /opt/oai-gnb/bin/nr-softmodem -O /tmp/gnb.conf $USE_ADDITIONAL_OPTIONS 2>&1 | tee /logs/gnb.logs;
-          {{- end }}
+            exec /opt/oai-gnb/bin/nr-softmodem -O /tmp/du.conf $USE_ADDITIONAL_OPTIONS 2>&1 | tee /logs/gnb.logs;
         {{- else}}
             /bin/sleep infinity
         {{- end}}
@@ -217,6 +178,11 @@ spec:
             value: {{ .Values.config.n2IfName }}
           - name: N3_IF_NAME
             value: {{ .Values.config.n3IfName }}
+          - name: SRIOV_RESOURCE_NAME_UPLANE
+            value: {{ .Values.multus.ru1Interface.sriovResourceNameUplane }}
+          - name: SRIOV_RESOURCE_NAME_CPLANE
+            value: {{ .Values.multus.ru1Interface.sriovResourceNameCplane }}
+
       {{- if .Values.includeTcpDumpContainer }}
       - name: tcpdump
         image: "{{ .Values.tcpdumpimage.repository }}:{{ .Values.tcpdumpimage.version }}"
@@ -277,11 +243,9 @@ spec:
       - configMap:
           name: {{ .Chart.Name }}-configmap
         name: configuration
-      {{- if eq .Values.config.usrp "b2xx"}}
-      - name: usrp
-        hostPath:
-          path: /dev/bus/usb/
-      {{- end}}
+      - emptyDir:
+          medium: HugePages
+        name: hugepage
       dnsPolicy: ClusterFirst
       restartPolicy: Always
       schedulerName: default-scheduler
