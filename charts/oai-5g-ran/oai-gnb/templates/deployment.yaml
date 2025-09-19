@@ -112,7 +112,7 @@ spec:
         {{- if .Values.resources.define}}
         resources:
           requests:
-           {{ .Values.resources.requests.nf.sriovCplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovCplaneClaim.quantity | quote  }}
+            {{ .Values.resources.requests.nf.sriovCplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovCplaneClaim.quantity | quote  }}
             {{ .Values.resources.requests.nf.sriovUplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovUplaneClaim.quantity | quote  }}
             hugepages-1Gi: "10Gi"
             memory: {{ .Values.resources.requests.nf.memory | quote }}
