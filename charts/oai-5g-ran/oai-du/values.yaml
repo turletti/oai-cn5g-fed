@@ -42,27 +42,13 @@ multus:
     hostInterface: "@IF_NAME_DU_F1@"     # Interface of the host machine on which this pod will be scheduled
   ru1Interface:
     create: @MULTUS_GNB_RU1@
-    ipAdd: "@IP_GNB_RU1@"
-    name: "ru1"
-    netmask: "@NETMASK_GNB_RU1@"
-    # if mac is empty then it will be removed
-    mac: "@MAC_GNB_RU1@"
-    # if gateway is commented then it will be removed
-    gateway: "@GW_GNB_RU1@"  #In case you don't have a gateway remove it from here
     mtu: @MTU_GNB_RU1@ 
-    hostInterface: "@IF_NAME_GNB_RU1@"
-  # ru2 can be useful for USRP N3XX when the 2 SFP NICs use 2 different PHY links to the server that hosts oai-gnb
-  ru2Interface:
-    create: @MULTUS_GNB_RU2@
-    ipAdd: "@IP_GNB_RU2@"
-    name: "ru2"
-    netmask: "@NETMASK_GNB_RU2@"
-    # if mac is empty then it will be removed
-    mac: "@MAC_GNB_RU2@"
-    # if gateway is commented then it will be removed
-    gateway: "@GW_GNB_RU2@"  #In case you don't have a gateway remove it from here
-    mtu: @MTU_GNB_RU2@ 
-    hostInterface: "@IF_NAME_GNB_RU2@"
+    vlan: @VLAN_RU1@
+    cPlaneMacAdd: @CPLANE_MAC_RU1@
+    uPlaneMacAdd: @UPLANE_MAC_RU1@
+    sriovNetworkNamespace: @SRIOV_NS@
+    sriovResourceNameCplane: @SRIOV_RN_CPLANE@
+    sriovResourceNameUplane: @SRIOV_RN_UPLANE@
 
 ## If you want to change more configuration parameters then you should mount the config file  
 # in templates/configmap.yaml
@@ -75,11 +61,24 @@ config:
   mnc: "@MNC@" # check the information with AMF, SMF, UPF
   tac: "@TAC@" # check the information with AMF
   sst: "1" #currently only 4 standard values are allowed 1,2,3,4 # configured by demo-oai.sh script 
-  usrp: "@RRU_TYPE@"   #allowed values rfsim, aw2s, b2xx, n3xx or x3xx
+  ruName: @GNB_NAME@
+  ruCPlaneMacAdd: @MAC_BENETEL@
+  ruUPlaneMacAdd: @MAC_BENETEL@
   f1IfName: "f1" # "eth0"   #if multus.f1Interface.create is true then use f1
   cuHost: "@CU_HOST_FROM_DU@" # "oai-cu" ## Ip-address or hostname
+  flexrichost: "@HOST_FLEXRIC@" # flexric ip-address or service-name
   f1cuPort: "@F1CUPORT@" # "2153"   #2153 if using same interface for f1 and n3 else standard port 2152 should be use if f1 and n3 interface are different
   f1duPort: "@F1DUPORT@" # "2153"   #2153 if using same interface for f1 and n3 else standard port 2152 should be use if f1 and n3 interface are different
+
+
+## Monitoring section
+includeMetricsParser: @METRICS_PARSER_CONTAINER@ #If true it will add a prometheus metrics parser container inside the gnb pod for monitoring
+includeFlexRIC: @FLEXRIC@ #If true, FlexRIC related configurations will be added
+
+metricsParserImage:
+  repository: ghcr.io/ziyad-mabrouk/oai-gnb-metrics-parser
+  version: latest
+  pullPolicy: @GNB_PULL_POLICY@
 
 ## Debugging section
 podSecurityContext:
@@ -94,6 +93,20 @@ start:
   tcpdump: @START_TCPDUMP@
 
 includeTcpDumpContainer: @TCPDUMP_CONTAINER@ #If true it will add a tcpdump container inside network function pod for debugging
+
+podSecurityContext:
+  runAsUser: 0
+  runAsGroup: 0
+
+securityContext:
+  privileged: false
+  capabilities:
+    add:
+     - IPC_LOCK
+     - SYS_NICE
+     - SYS_ADMIN
+    drop:
+     - ALL
 
 tcpdumpimage:
   repository: docker.io/oaisoftwarealliance/oai-tcpdump-init
@@ -111,26 +124,41 @@ persistent:
 ## https://kubernetes.io/docs/concepts/configuration/manage-resources-containers
 ## https://kubernetes.io/docs/concepts/workloads/pods/pod-qos
 resources:
-  define: @QOS_DU_DEF@
+  define: @QOS_GNB_DEF@
   limits:
     nf:
-      cpu: 2000m
-      memory: 2Gi
+      cpu: 8
+      memory: 8Gi
+      # size of the hugepages is 1 Gi
+      hugepages: 10Gi
+      sriovCplaneClaim:
+        name: openshift.io/ruvfioc
+        quantity: 1
+      sriovUplaneClaim:
+        name: openshift.io/ruvfiou
+        quantity: 1
     #If tcpdump container is disabled this value will not be used
     tcpdump:
-      cpu: 200m
+      cpu: 100m
       memory: 128Mi
   requests:
     nf:
-      cpu: 1900m
-      memory: 2Gi
+      cpu: 8
+      memory: 8Gi
+      # size of the hugepages is 1 Gi
+      hugepages: 10Gi
+      sriovCplaneClaim:
+        name: openshift.io/ruvfioc
+        quantity: 1
+      sriovUplaneClaim:
+        name: openshift.io/ruvfiou
+        quantity: 1
     #If tcpdump container is disabled this value will not be used
     tcpdump:
       cpu: 100m
       memory: 128Mi
 
 tolerations: []
-
 affinity: {}
 
 terminationGracePeriodSeconds: 5
