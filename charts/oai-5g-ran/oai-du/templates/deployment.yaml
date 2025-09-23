@@ -36,11 +36,11 @@ spec:
           {{- if .Values.multus.ru1Interface.create }}
           ,{
                  "name": "{{ .Chart.Name }}-{{ .Values.config.ruName }}-uplane",
-                 ,"mac":  "{{ .Values.multus.ru1Interface.uPlaneMacAdd }}"
+                 "mac":  "{{ .Values.multus.ru1Interface.uPlaneMacAdd }}"
           }
           ,{
                  "name": "{{ .Chart.Name }}-{{ .Values.config.ruName }}-cplane",
-                 ,"mac":  "{{ .Values.multus.ru1Interface.cPlaneMacAdd }}"
+                 "mac":  "{{ .Values.multus.ru1Interface.cPlaneMacAdd }}"
           }
           {{- end }}
           ]
