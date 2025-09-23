@@ -77,7 +77,7 @@ spec:
               cpu: 1m
     {{- end}}
       containers:
-      - name: du
+      - name: gnbdu
         image: "{{ .Values.nfimage.repository }}:{{ .Values.nfimage.version }}"
         securityContext:
           {{- toYaml .Values.securityContext | nindent 12 }}
