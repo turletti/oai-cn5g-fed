@@ -78,7 +78,7 @@ includeFlexRIC: @FLEXRIC@ #If true, FlexRIC related configurations will be added
 metricsParserImage:
   repository: ghcr.io/ziyad-mabrouk/oai-gnb-metrics-parser
   version: latest
-  pullPolicy: @GNB_PULL_POLICY@
+  pullPolicy: Always # still for debugging
 
 ## Debugging section
 podSecurityContext:
