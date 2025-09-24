@@ -52,7 +52,7 @@ spec:
       imagePullSecrets:
         {{ toYaml .Values.imagePullSecrets | indent 8 }}
     {{- end }}
-    {{- if .Values.start.du}}
+    {{- if .Values.start.gnbdu}}
       initContainers:
         - name: init
           image: docker.io/oaisoftwarealliance/oai-tcpdump-init:alpine-3.20
@@ -113,10 +113,13 @@ spec:
         - containerPort: {{ .Values.config.f1duPort}}
           name: f1u
           protocol: UDP
-        {{- if .Values.start.gnbdu}}
         command: [ "/bin/bash", "-c" ]
         args:
          -  CONF='/opt/oai-gnb/etc/du.conf';
+          {{- if .Values.includeFlexRIC }}
+            FLEXRIC_IP=$(getent hosts $FLEXRIC_HOST | awk '{print $1}');
+            FLEXRIC_IP=$(if [[ $FLEXRIC_IP ]]; then echo $FLEXRIC_IP; else echo $FLEXRIC_HOST;fi);
+          {{- end}}
             CU_IP_ADDRESS=$(getent hosts $CU_HOST | awk '{print $1}')
             CU_IP_ADDRESS=$(if [[ $CU_IP_ADDRESS ]]; then echo $CU_IP_ADDRESS; else echo $CU_HOST;fi)
             F1_DU_IP_ADDRESS=$(ip -4 addr show $F1_IF_NAME | grep inet | awk '{ print $2 }' | cut -d/ -f1);
@@ -131,6 +134,15 @@ spec:
             VARS=$(grep -oP '@[a-zA-Z0-9_]+@' $CONF);
             for v in ${VARS};do N=`echo $v | sed -e "s#@##g"`; E="${E} -e s/${v}/${!N}/g";E="${E#' -e '}";done;
             sed -e ${E} $CONF | tee /tmp/du.conf;
+          {{- if .Values.includeMetricsParser }}
+            touch /shared-logs/nrMAC_stats.log;
+            touch /shared-logs/nrL1_stats.log;
+            touch /shared-logs/nrRRC_stats.log;
+            ln -s /shared-logs/nrMAC_stats.log /opt/oai-gnb/nrMAC_stats.log;
+            ln -s /shared-logs/nrL1_stats.log /opt/oai-gnb/nrL1_stats.log;
+            ln -s /shared-logs/nrRRC_stats.log /opt/oai-gnb/nrRRC_stats.log;
+          {{- end}}
+        {{- if .Values.start.gnbdu}}
             exec stdbuf -o0 /opt/oai-gnb/bin/nr-softmodem -O /tmp/du.conf $USE_ADDITIONAL_OPTIONS;
         {{- else}}
         command:
@@ -142,6 +154,8 @@ spec:
             value: {{ .Values.config.timeZone }}
           - name: USE_ADDITIONAL_OPTIONS
             value: {{ .Values.config.useAdditionalOptions }}
+          - name: FLEXRIC_HOST
+            value: {{ .Values.config.flexrichost }}
           - name: F1_IF_NAME
             value: {{ .Values.config.f1IfName }}
           - name: CU_HOST
@@ -205,7 +219,7 @@ spec:
             memory: 50Mi
       {{- end }}
       volumes:
-       {{- if .Values.includeMetricsParser }} 
+      {{- if .Values.includeMetricsParser }} 
       - name: gnb-log-volume
         emptyDir: {}
       {{- end }}

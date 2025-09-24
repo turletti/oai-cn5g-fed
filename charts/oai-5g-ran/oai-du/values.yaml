@@ -85,9 +85,6 @@ podSecurityContext:
   runAsUser: 0
   runAsGroup: 0
 
-securityContext:
-  privileged: true
-
 start:
   gnbdu: true #If false the network function container will run in sleep mode for manually testing
   tcpdump: @START_TCPDUMP@

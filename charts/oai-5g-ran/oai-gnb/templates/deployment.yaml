@@ -177,7 +177,6 @@ spec:
             value: {{ .Values.multus.ru1Interface.sriovResourceNameUplane }}
           - name: SRIOV_RESOURCE_NAME_CPLANE
             value: {{ .Values.multus.ru1Interface.sriovResourceNameCplane }}
-
       {{- if .Values.includeTcpDumpContainer }}
       - name: tcpdump
         image: "{{ .Values.tcpdumpimage.repository }}:{{ .Values.tcpdumpimage.version }}"
@@ -191,7 +190,14 @@ spec:
             memory: {{ .Values.resources.limits.tcpdump.memory | quote }}
             cpu: {{ .Values.resources.limits.tcpdump.cpu | quote }}
         {{- end}}
-        {{- if .Values.start.tcpdump}}
+        securityContext:
+           privileged: true
+           capabilities:
+              add:
+               - NET_ADMIN
+              drop:
+               - ALL
+         {{- if .Values.start.tcpdump}}
         command:
           - /bin/sh
           - -c
