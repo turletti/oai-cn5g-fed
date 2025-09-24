@@ -6,7 +6,7 @@ nfimage:   # image name either locally present or in a public/private repository
   repository:  @GNB_REPO@
   version:  @GNB_TAG@ # image tag or develop
   # pullPolicy: IfNotPresent or Never or Always
-  pullPolicy: @GNB_PULL_POLICY@
+  pullPolicy: IfNotPresent
 
 # good to use when pulling images from docker-hub mention 
 imagePullSecrets:
