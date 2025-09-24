@@ -16,7 +16,7 @@ spec:
       labels:
         {{- include "oai-du.selectorLabels" . | nindent 8 }}
         app: oai-du
-    {{- if .Values.multus.f1Interface.create }}
+      {{- if .Values.multus.f1Interface.create }}
       annotations:
         cpu-quota.crio.io: "disable"
         k8s.v1.cni.cncf.io/networks: >-
@@ -50,7 +50,7 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
     {{- if .Values.imagePullSecrets }}
       imagePullSecrets:
-        {{ toYaml .Values.imagePullSecrets | indent 8 }}
+        {{ toYaml .Values.imagePullSecrets | nindent 8 }}
     {{- end }}
     {{- if .Values.start.gnbdu}}
       initContainers:
@@ -85,8 +85,7 @@ spec:
         - name: hugepage
           mountPath: /dev/hugepages
         - name: configuration
-          subPath: gnb.conf
-          mountPath: /opt/oai-gnb/etc/gnb.conf
+          mountPath: /opt/oai-gnb/etc
         {{- if .Values.includeMetricsParser }}
         - name: gnb-log-volume
           mountPath: /shared-logs
@@ -96,13 +95,13 @@ spec:
           requests:
             {{ .Values.resources.requests.nf.sriovCplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovCplaneClaim.quantity | quote  }}
             {{ .Values.resources.requests.nf.sriovUplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovUplaneClaim.quantity | quote  }}
-            hugepages-1Gi: "10Gi"
+            hugepages-1Gi: 10Gi
             memory: {{ .Values.resources.requests.nf.memory | quote }}
             cpu: {{ .Values.resources.requests.nf.cpu | quote }}
           limits:
             {{ .Values.resources.requests.nf.sriovCplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovCplaneClaim.quantity | quote  }}
             {{ .Values.resources.requests.nf.sriovUplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovUplaneClaim.quantity | quote  }}
-            hugepages-1Gi: "10Gi"
+            hugepages-1Gi: 10Gi
             memory: {{ .Values.resources.limits.nf.memory | quote }}
             cpu: {{ .Values.resources.limits.nf.cpu | quote }}
         {{- end}}
@@ -113,13 +112,14 @@ spec:
         - containerPort: {{ .Values.config.f1duPort}}
           name: f1u
           protocol: UDP
+        {{- if .Values.start.gnbdu}}
         command: [ "/bin/bash", "-c" ]
         args:
-         -  CONF='/opt/oai-gnb/etc/du.conf';
-          {{- if .Values.includeFlexRIC }}
+         -  CONF='/opt/oai-gnb/etc/gnb.conf';
+         {{- if .Values.includeFlexRIC }}
             FLEXRIC_IP=$(getent hosts $FLEXRIC_HOST | awk '{print $1}');
             FLEXRIC_IP=$(if [[ $FLEXRIC_IP ]]; then echo $FLEXRIC_IP; else echo $FLEXRIC_HOST;fi);
-          {{- end}}
+         {{- end}}
             CU_IP_ADDRESS=$(getent hosts $CU_HOST | awk '{print $1}')
             CU_IP_ADDRESS=$(if [[ $CU_IP_ADDRESS ]]; then echo $CU_IP_ADDRESS; else echo $CU_HOST;fi)
             F1_DU_IP_ADDRESS=$(ip -4 addr show $F1_IF_NAME | grep inet | awk '{ print $2 }' | cut -d/ -f1);
@@ -134,21 +134,20 @@ spec:
             VARS=$(grep -oP '@[a-zA-Z0-9_]+@' $CONF);
             for v in ${VARS};do N=`echo $v | sed -e "s#@##g"`; E="${E} -e s/${v}/${!N}/g";E="${E#' -e '}";done;
             sed -e ${E} $CONF | tee /tmp/du.conf;
-          {{- if .Values.includeMetricsParser }}
+         {{- if .Values.includeMetricsParser }}
             touch /shared-logs/nrMAC_stats.log;
             touch /shared-logs/nrL1_stats.log;
             touch /shared-logs/nrRRC_stats.log;
             ln -s /shared-logs/nrMAC_stats.log /opt/oai-gnb/nrMAC_stats.log;
             ln -s /shared-logs/nrL1_stats.log /opt/oai-gnb/nrL1_stats.log;
             ln -s /shared-logs/nrRRC_stats.log /opt/oai-gnb/nrRRC_stats.log;
-          {{- end}}
-        {{- if .Values.start.gnbdu}}
+         {{- end}}
             exec stdbuf -o0 /opt/oai-gnb/bin/nr-softmodem -O /tmp/du.conf $USE_ADDITIONAL_OPTIONS;
-        {{- else}}
+         {{- else}}
         command:
           - /bin/sleep
           - infinity
-        {{- end}}
+         {{- end}}
         env:
           - name: TZ
             value: {{ .Values.config.timeZone }}
