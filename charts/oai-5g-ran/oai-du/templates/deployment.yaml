@@ -85,7 +85,8 @@ spec:
         - name: hugepage
           mountPath: /dev/hugepages
         - name: configuration
-          mountPath: /opt/oai-gnb/etc
+          subPath: du.conf
+          mountPath: /opt/oai-gnb/etc/du.conf
         {{- if .Values.includeMetricsParser }}
         - name: gnb-log-volume
           mountPath: /shared-logs
@@ -115,7 +116,7 @@ spec:
         {{- if .Values.start.gnbdu}}
         command: [ "/bin/bash", "-c" ]
         args:
-         -  CONF='/opt/oai-gnb/etc/gnb.conf';
+         -  CONF='/opt/oai-gnb/etc/du.conf';
          {{- if .Values.includeFlexRIC }}
             FLEXRIC_IP=$(getent hosts $FLEXRIC_HOST | awk '{print $1}');
             FLEXRIC_IP=$(if [[ $FLEXRIC_IP ]]; then echo $FLEXRIC_IP; else echo $FLEXRIC_HOST;fi);
