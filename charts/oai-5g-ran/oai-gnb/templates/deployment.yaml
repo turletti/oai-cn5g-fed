@@ -106,13 +106,13 @@ spec:
           requests:
             {{ .Values.resources.requests.nf.sriovCplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovCplaneClaim.quantity | quote  }}
             {{ .Values.resources.requests.nf.sriovUplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovUplaneClaim.quantity | quote  }}
-            hugepages-1Gi: "10Gi"
+            hugepages-1Gi: 10Gi
             memory: {{ .Values.resources.requests.nf.memory | quote }}
             cpu: {{ .Values.resources.requests.nf.cpu | quote }}
           limits:
             {{ .Values.resources.requests.nf.sriovCplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovCplaneClaim.quantity | quote  }}
             {{ .Values.resources.requests.nf.sriovUplaneClaim.name }}: {{ .Values.resources.requests.nf.sriovUplaneClaim.quantity | quote  }}
-            hugepages-1Gi: "10Gi"
+            hugepages-1Gi: 10Gi
             memory: {{ .Values.resources.limits.nf.memory | quote }}
             cpu: {{ .Values.resources.limits.nf.cpu | quote }}
         {{- end}}
@@ -127,7 +127,8 @@ spec:
           protocol: SCTP
         command: [ "/bin/bash", "-c" ]
         args:
-         -  CONF='/opt/oai-gnb/etc/gnb.conf';
+          - |
+	    CONF='/opt/oai-gnb/etc/gnb.conf';
             AMF_IP_ADDRESS=$(getent hosts $AMF_HOST | awk '{print $1}');
             AMF_IP_ADDRESS=$(if [[ $AMF_IP_ADDRESS ]]; then echo $AMF_IP_ADDRESS; else echo $AMF_HOST;fi)
           {{- if .Values.includeFlexRIC }}
@@ -198,14 +199,12 @@ spec:
               drop:
                - ALL
          {{- if .Values.start.tcpdump}}
-        command:
+        command: 
           - /bin/sh
           - -c
           - /usr/bin/tcpdump -i {{ .Values.config.n2IfName }} -w /tmp/pcap/{{ .Chart.Name }}_`date +%Y-%m-%d_%H_%M-%S-%Z`.pcap
         {{- else}}
-        command:
-          - /bin/sleep
-          - infinity
+        command: ["/bin/sh", "-c", "sleep infinity"]
         {{- end}}
         {{- if .Values.persistent.sharedvolume }}
         volumeMounts:
