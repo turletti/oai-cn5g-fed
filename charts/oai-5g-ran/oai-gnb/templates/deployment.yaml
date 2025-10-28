@@ -95,8 +95,7 @@ spec:
         - name: hugepage
           mountPath: /dev/hugepages
         - name: configuration
-          subPath: gnb.conf
-          mountPath: /opt/oai-gnb/etc/gnb.conf
+          mountPath: /opt/oai-gnb/etc
         {{- if .Values.includeMetricsParser }}
         - name: gnb-log-volume
           mountPath: /shared-logs
