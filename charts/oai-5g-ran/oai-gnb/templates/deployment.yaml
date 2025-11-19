@@ -19,49 +19,54 @@ spec:
     {{- if or (or .Values.multus.n2Interface.create .Values.multus.n3Interface.create) .Values.multus.ru1Interface.create }}
       annotations:
         cpu-quota.crio.io: "disable"
-        k8s.v1.cni.cncf.io/networks: >-
-          [
+        k8s.v1.cni.cncf.io/networks: |
+          {{- /* Build structured multus list */}}
+          {{- $nets := list }}
+
+          {{- /* N2 interface */}}
           {{- if .Values.multus.n2Interface.create }}
-          {
-            "name": "{{ .Chart.Name }}-{{ .Values.multus.n2Interface.name }}",
-            "interface": "{{ .Values.multus.n2Interface.name }}"
+            {{- $entry := dict
+                "name"      (printf "%s-%s" .Chart.Name .Values.multus.n2Interface.name)
+                "interface" .Values.multus.n2Interface.name
+            }}
             {{- if .Values.multus.n2Interface.mac }}
-            ,"mac":  "{{ .Values.multus.n2Interface.mac }}"
-            {{- end }}
-            {{- if .Values.multus.defaultGateway }}
-            ,"default-route": ["{{ .Values.multus.defaultGateway }}"]
+              {{- $_ := set $entry "mac" .Values.multus.n2Interface.mac }}
             {{- end }}
             {{- if .Values.multus.n2Interface.gateway }}
-            ,"gateway": ["{{ .Values.multus.n2Interface.gateway }}"]
+              {{- $_ := set $entry "gateway" (list .Values.multus.n2Interface.gateway) }}
             {{- end }}
-          }
-          {{- if or .Values.multus.n3Interface.create .Values.multus.ru1Interface.create }}
-            ,
+            {{- $nets = append $nets $entry }}
           {{- end }}
-          {{- end }}
+
+          {{- /* N3 interface */}}
           {{- if .Values.multus.n3Interface.create }}
-          {
-             "name": "{{ .Chart.Name }}-{{ .Values.multus.n3Interface.name }}",
-             "interface": "{{ .Values.multus.n3Interface.name }}"
-             {{- if .Values.multus.n3Interface.mac }}
-             ,"mac":  "{{ .Values.multus.n3Interface.mac }}"
-             {{- end }}
-             {{- if .Values.multus.n3Interface.gateway }}
-             ,"gateway": {{ .Values.multus.n3Interface.gateway }}
-             {{- end }}
-          } 
+            {{- $entry := dict
+                "name"      (printf "%s-%s" .Chart.Name .Values.multus.n3Interface.name)
+                "interface" .Values.multus.n3Interface.name
+            }}
+            {{- if .Values.multus.n3Interface.mac }}
+              {{- $_ := set $entry "mac" .Values.multus.n3Interface.mac }}
+            {{- end }}
+            {{- if .Values.multus.n3Interface.gateway }}
+              {{- $_ := set $entry "gateway" .Values.multus.n3Interface.gateway }}
+            {{- end }}
+            {{- $nets = append $nets $entry }}
           {{- end }}
+
+          {{- /* RU interfaces */}}
           {{- if .Values.multus.ru1Interface.create }}
-          ,{
-              "name": "{{ .Chart.Name }}-{{ .Values.config.ruName }}-uplane",
-              "mac": "{{ .Values.multus.ru1Interface.uPlaneMacAdd }}"     
-          }
-          ,{
-              "name": "{{ .Chart.Name }}-{{ .Values.config.ruName }}-cplane",
-              "mac":  "{{ .Values.multus.ru1Interface.cPlaneMacAdd }}"
-          }
+            {{- $nets = append $nets (dict
+                "name" (printf "%s-%s-uplane" .Chart.Name .Values.config.ruName)
+                "mac"  .Values.multus.ru1Interface.uPlaneMacAdd
+            ) }}
+            {{- $nets = append $nets (dict
+                "name" (printf "%s-%s-cplane" .Chart.Name .Values.config.ruName)
+                "mac"  .Values.multus.ru1Interface.cPlaneMacAdd
+            ) }}
           {{- end }}
-          ]
+
+          {{- /* Render JSON */}}
+          {{ $nets | toJson }}
     {{- end }}
     spec:
       securityContext:
